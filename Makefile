@@ -34,6 +34,7 @@ plots:
 	MPLBACKEND=Agg $(PYTHON) src/plot_gold_data.py
 	MPLBACKEND=Agg $(PYTHON) src/feature_importance.py
 	MPLBACKEND=Agg $(PYTHON) src/plot_final_results.py
+	$(PYTHON) src/interactive_gold.py
 
 final:
 	$(PYTHON) src/final_test.py
