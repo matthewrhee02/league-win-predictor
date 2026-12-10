@@ -1,310 +1,261 @@
 # league-win-predictor
+
 **When Is a League of Legends Game Decided?**
 
 Predicting Match Outcomes from Early Game Data
 
+**Author:** Matthew Rhee  
+**Course:** CS506 – Data Science
+
+**Presentation:** YouTube link will be added before submission
+
+## Build and Run Instructions
+
+The processed datasets and saved match splits are included in this repository. This allows the modeling experiments to be reproduced without collecting new matches from the Riot Games API or using an API key.
+
+The project was developed using Python 3.14 on an Apple Silicon Mac. To run the project, you will need Python 3.14 (available as `python3`), Git, and Make. On macOS, Homebrew is also needed so that the Makefile can install `libomp` for XGBoost if it is not already installed.
+
+Clone the repository:
+
+```bash
+git clone https://github.com/matthewrhee02/league-win-predictor.git
+cd league-win-predictor
+```
+
+Install all required Python packages and build the project:
+
+```bash
+make build
+```
+
+This creates a virtual environment, installs the dependencies from `requirements.txt`, and compiles the Python scripts in `src` to check for syntax errors.
+
+Run the entire project:
+
+```bash
+make
+```
+
+This runs the automated tests, validates both processed datasets, reproduces the original validation and final test results, runs the expanded experiments and paired bootstrap comparisons, and generates the visualizations. The Makefile uses the virtual environment directly, so it is not necessary to activate it manually.
+
+The following commands can also be used individually after running `make build`:
+
+| Command | Description |
+|---|---|
+| `make install` | Creates the virtual environment and installs dependencies |
+| `make build` | Installs dependencies and compiles the Python scripts |
+| `make test` | Runs all 18 automated tests |
+| `make validate` | Validates the original and expanded processed datasets |
+| `make models` | Reproduces the original validation model results |
+| `make final` | Reproduces the original final test results |
+| `make expanded` | Runs the expanded modeling experiments and paired bootstrap comparisons |
+| `make plots` | Generates the static and interactive visualizations |
+| `make` or `make all` | Builds and runs the project |
+
+The additional original validation bootstrap comparisons can be reproduced by running:
+
+```bash
+.venv/bin/python src/confidence_intervals.py
+.venv/bin/python src/compare_models.py
+```
+
+The expanded experiment results are saved in the `results` folder, and the visualizations are saved in the `figures` folder. To view the interactive graph on macOS, run:
+
+```bash
+open figures/interactive_gold.html
+```
+
+On other systems, the HTML file can be opened directly in a web browser. GitHub's normal file preview does not render the interactive graph.
+
+### Automated Testing
+
+I used Python's `unittest` library to create 18 automated tests. These tests check the size of each dataset, missing values, duplicate observations, the extracted features, the target variable, and whether each match contains all 3 snapshots. The expanded tests also check snapshot timestamps and whether any matches overlap between the two datasets. Both sets of tests verify that the training, validation, and testing groups are separate and contain all of the expected matches.
+
+I also created a [GitHub Actions workflow](.github/workflows/tests.yml) that builds the project and runs the tests on Ubuntu whenever I push changes to the main branch or create a pull request to it.
+
+### Raw Data Collection
+
+The original raw match and timeline JSON files are not included in the repository. The collection, feature extraction, split creation, and raw data audit scripts are included, but these steps require the raw files or access to the Riot Games API where applicable. The default Makefile uses the saved processed datasets and splits instead. This also prevents the original datasets and splits from being changed during reproduction.
+
+To collect new matches using the same method, a Riot API key can be obtained from the [Riot Games Developer Portal](https://developer.riotgames.com/). The collection scripts ask for the key using `getpass()` so that it is not displayed in the terminal or stored in the code. The patch filters are set to the versions used in this project. Since match histories change over time, running the collection scripts again is not guaranteed to return the exact same matches.
+
 ## Project Description
 
-League of Legends is a competitive 5 vs 5 game where teams gain advantages through gold, experience, kills, objectives, towers, and other in game events. Although players often describe games as being "won" or "lost" early, it is usually not always clear how early the final result actually becomes predictable. 
-
-The goal of this project is to use real League of Legends match data to determine how accurately the winner of a ranked match can be predicted from the state of the game at approximately 5, 10, and 15 minutes.
-
-Using the official Riot Games API, I will collect ranked match histories and timeline data. For each match, I will reconstruct the game state at these three time points and extract features like gold difference, experience differece, lane cs difference, jungle cs difference, kill difference, tower difference, dragon difference, early objective difference, first blood, first tower, first dragon, and role specific gold differences. I will then train machine learning models to predict whether the Blue or Red team eventually wins the game. 
-
-A secondary part of the project will investigate which early game advantages and events are most strongly associated with a team's probability of winning. For example, the analysis might examine whether gold difference is more informative than kill difference, how useful first blood is as a predictor, or whether an early gold lead in one role is more important than a similar lead in another role. 
-
-The project forcuses on 2 main questions:
-1. How accurately can the winner of a League of Legends match be predicted at 5, 10, and 15 minutes?
-2. Which early game features are most strongly associated with winning?
+League of Legends is a competitive 5 vs 5 game where teams gain advantages through gold, experience, kills, objectives, towers, and other in game events. Although players often describe games as being won or lost early, it is not always clear how early the final result actually becomes predictable.
 
 ## Motivation
 
-I chose this project because I regularly play League of Legends in my free time and am interested in understanding the game through data instead of relying only on player intuition. I also realized that a League of Legends match can be a useful data science problem because no single statistic completely describes which team is winning. A team could have more kills but less gold, more gold but fewer objectives, or an early advantage that disappears later in game. I've noticed in my own games that I feel like we were winning in the early game but ended up losing the match. 
+I chose this project because I regularly play League of Legends in my free time and wanted to understand the game through data instead of relying only on player intuition. I've noticed in my own games that I sometimes feel like we are winning in the early game but end up losing the match. A team could have more kills but less gold, more gold but fewer objectives, or an early advantage that disappears later in the game.
 
 ## Project Goals
 
-Primary Goal
+The primary goal of this project is to predict the winner of a ranked League of Legends match using only information available at approximately 5, 10, and 15 minutes. The secondary goal is to investigate which early game features are most useful for predicting the winning team.
 
-The primary goal of the project is to predict the winner of a ranked League of Legends match using only information available at approximately 5, 10, 15 minutes.
+The project focuses on 4 main questions:
 
-I will evaluate the prediction problem separately at each time point. This will allow me to compare questions like:<br>
-How accurately can the winner be predicted after only 5 minutes?<br>
-How much does prediction improve by 10 minutes?<br>
-How predictable is the winner by 15 minutes?<br>
-The main measureable result will be the performance of the trained models on matches that were not used during training. 
+1. How accurately can the winner of a League of Legends match be predicted at 5, 10, and 15 minutes?
+2. Which early game features are most strongly associated with winning?
+3. Can models trained on one patch predict matches from a newer patch?
+4. Does increasing the amount of training data improve the performance of the models?
 
-Secondary Goal
+The last 2 questions were added as I expanded the project after the November check-in.
 
-The secondary goal is to determine which early game features and events are most strongly associated with the probability of eventually winning the match. 
+## Data Collection
 
-Questions I will investigate include:<br>
-Is gold difference more predictive than kill difference?<br>
-How useful is XP difference?<br>
-How strongly is first blood associated with winning?<br>
-How important is first tower?<br>
-How important is first dragon?<br>
-Do early objective advantages improve prediction?<br>
-Are gold advantages in some roles more informative than others?<br>
-How much does model confidence increase between 5, 10, and 15 minutes?<br>
-Because this project uses observational match data, these results will be interpreted as associations rather than proof of causation.
+I collected the data using the official Riot Games API. I chose this data source because the API provides both the final result of each match and the timeline of in game statistics and events. This allows me to reconstruct the game state before the final result is known instead of using only end game statistics.
 
-## Data Collection Plan
+I used ranked players from Gold, Platinum, Emerald, and Diamond as seed players. I retrieved their PUUIDs using the League-V4 endpoint and used the Match-V5 endpoint to retrieve their Ranked Solo/Duo match IDs. For each eligible match, I downloaded the match information and the match timeline.
 
-Data Source
+The collection process was:
 
-The primary data source will be the official Riot Games API.<br>
-The project will use League of Legends match and timeline data to obtain ranked match IDs, match results, participant information, match timelines, and timestamped in game events.<br>
-The timeline also provides events and statistics that can be used to reconstruct the match state, including total gold, XP, minions killed, jungle minions killed, champion kills, first blood, dragons, void grubs, rift herald, towers, baron, and more. 
+Seed Players -> Retrieve PUUIDs -> Retrieve Ranked Match IDs -> Download Match Information -> Download Match Timelines
 
-Dataset
+I tracked match IDs to avoid collecting duplicate matches and saved the raw data separately from the processed data. The collection scripts also include a delay between API requests and handle rate limits, connection failures, and temporary server errors. Missing match or timeline responses are skipped.
 
-The initial dataset will focus on:<br>
-Region: North America<br>
-Game Mode: Ranked Solo/Duo<br>
-Patch Range: Limited set of recent patches<br>
-Target Size: Around 5000-10000 matches
-
-## Collection Method
-
-A Python program will be written to automatically collect data from the Riot Games API. The collection process will follow:
-
-Seed Players -> Retrieve PUUIDs -> Retrieve Ranked Match IDs -> Download Match Information -> Download Match Timelines -> Extract Additional Players -> Collect Additional Matches
-
-Each match contains information about the players who participated in it. These players can be used to discover additional ranked matches, allowing the dataset to grow without manually entering thousands of player names. 
-
-Match IDs will be tracked so that duplicate games are not downloaded or processed multiple times. Raw API data will be stored separately from processed data so that the cleaning and feature extraction steps can be reproduced.
-
-Data Cleaning and Feature Extraction
-
-Collected matches will be cleaned before being used for modeling.
-
-Possible cleaning steps will be removing duplicate matches, removing non Ranked Solo/Duo matches, removing remakes or unusually short matches, removing matches with missing timeline data, removing incomplete or invalid API responses, restricting matches to the selected patch range, and ensuring usable 5, 10, and 15 minute timeline frames exist.
-
-For each valid match, features will then be calculated at approximately 5, 10, and 15 minutes. Many features will be represented as the difference between 2 teams.
-
-For example:<br>
-gold_difference = blue_team_gold - red_team_gold
-
-Extracted Features will include:<br>
-Gold Difference - Blue team gold minus Red team gold<br>
-XP Difference - Blue team XP minus Red team XP<br>
-Lane CS Difference - Difference in lane minions killed<br>
-Jungle CS Difference - Difference in jungle monsters killed<br>
-Kill Difference - Blue kills minus Red kills<br>
-Tower Difference - Difference in towers destroyed<br>
-Dragon Difference - Difference in Dragons taken<br>
-Early Objective Difference - Difference in early neutral objectives<br>
-First Blood - Which team earned first blood<br>
-First Tower - Which team destroyed the first tower<br>
-First Dragon - Which team killed the first dragon<br>
-Role Gold Differences - Gold differences between corresponding roles
-
-The prediction target will be: <br>
-blue_win = 1 if Blue wins<br>
-blue_win = 0 if Red wins
-
-## Preliminary Modeling Plan
-
-The project will begin with a simple baseline before testing more advanced models.
-
-Models will most likely include:<br>
-Baseline, Logistic Regression, Random Forest, and Gradient Boosted Trees.
-
-## Model Evaluation Plan
-
-The collected matches will be divided into separate training, validation, and testing groups.
-
-The split will look something like this:<br>
-70% training<br>
-15% Validation<br>
-15% Final Testing<br>
-The split will occur at the match level, meaning that all observations from the same game must remain in the same partition. For example, the 5, 10, and 15 minute data from one match will never be divided between training and testing. If practical, the split will also be chronological so that models are trained on older matches and evaluated on newer matches. The final test data will not be used while selecting models or features.<br>
-The most important comparison will be how prediction performance changes between the 5, 10, and 15 minute models.
-
-## Planned Visualizations
-
-Prediction Performance Over Time
-
-A graph of prediction performance over time will compare model performance at 5, 10 and 15 minutes. This will directly help answer the question, when does a League of Legends match become reasonably predictable?
-
-Feature Importance
-
-The project will visualize which features contribute most strongly to predictions, such as gold difference, XP difference, kill difference, tower difference, dragon difference, and first blood.
-
-Match Win Probability Visualization
-
-As an extension, the model will be used to visualize predicted win probability throughout an individual match. Important events such as dragons, towers, first blood, or baron could be marked on the graph to show how the predicted outcome changes throughout the game.
-
-## Project Timeline
-
-The project is planned over approximately 8 weeks:<br>
-Week 1 - Finalize Proposal<br>
-Week 2 - Build automated match and timeline collection scripts<br>
-Week 3 - Begin large scale data collection and duplicate handling<br>
-Week 4 - Finish primary data collection, clean matches, and build feature extraction<br>
-Week 5 - Perform exploratory data analysis, create preliminary visualizations, and train baseline models<br>
-Week 6 - Train and compare Logistic Regression, Random Forest, and gradient boosted models<br>
-Week 7 - Analyze model performance, feature importance, and win probability visualizations<br>
-Week 8 - Final testing, reproducibility checks, and project cleanup
-
-## Challenges and Fallback Plan
-
-Possible challenges include Riot API rate limits, incomplete match data, changes between League patches, and the time required to collect thousands of matches. 
-
-If the original project scope becomes too large, the fallback project will focus on the primary research question only.
-
-The minimum successful version of the project will collect several thousand Ranked Solo/Duo matches, extract features at approximately 5, 10, and 15 minutes, train a baseline model and at least 1 machine learning model, compare prediction performance across the 3 timestamps, analyze which early game features are most informative, and create clear visualization of the results.<br>
-More advanced analysis, such as continuous win probability graphs or detailed role specific modeling, can be treated as extensions if time allows.
-
-## Repository
-
-The project will be maintained using Git and GitHub throughout development. The repository will contain the code needed for data collection, data cleaning, feature extraction, model training, model evaluation, and visualization. The final repository will also include documentation explaining how to install dependencies and reproduce the results. Riot API credentials and other private information will not be committed to GitHub.
-
-## Progress Update - October 2026
-
-## Data Collection and Processing
-
-So far, I have collected 312 League of Legends matches using the Riot Games API. Out of these, 300 matches are from the most recent patch 16.20 and are included in the current dataset. For each match, I extracted game statistics at approximately 5, 10, and 15 minutes. This gives me 900 observations from 300 unique matches.
-
-The features include gold difference, XP difference, lane CS difference, jungle CS difference, kill difference, tower difference, dragon difference, Void Grub difference, first blood, first tower, and first dragon.
-
-I divided the matches chronologically into 3 groups:<br>
-Training: 210 matches (70%)<br>
-Validation: 45 matches (15%)<br>
-Testing: 45 matches (15%)<br>
-All 3 observations from the same match stay in the same group. I also saved the match IDs so that the split remains consistent. The final test set has not been used for evaluation yet.
-
-## Preliminary Model Results
-
-I implemented 3 prediction methods:<br>
-Majority baseline: Always predicts the side that won more frequently in the training set.<br>
-Gold baseline: Predicts the team with more gold at the selected minute.<br>
-Logistic Regression: Uses all 11 extracted features to predict the winning team.<br>
-The current validation accuracy results are:<br>
-Majority Baseline - 40.00% for 5 min | 40.00% for 10 min | 40.00% for 15 min<br>
-Gold Baseline - 60.00% for 5 min | 66.67% for 10 min | 75.56% for 15 min<br>
-Logistic Regression - 62.22% for 5 min | 62.22% for 10 min | 73.33% for 15 min
-
-The preliminary results suggest that match outcomes become easier to predict as the game progresses. The gold baseline and Logistic Regression model perform similarly, while the gold baseline achieving slightly higher accuracy at 10 and 15 minutes. I also evaluated Logistic Regression using ROC-AUC, log loss, and Brier score. Its ROC-AUC improved from 0.7366 at 5 minutes to 0.7963 at 15 minutes.
-
-## Confidence Intervals
-
-I used 5000 bootstrap samples to estimate 95% confidence intervals for validation accuracy. For the gold baseline, accuracy improved from 60.00% at 5 minutes to 75.56% at 15 minutes. The estimated improvement was 15.56 percentage points with a 95% bootstrap confidence interval 0.00 to 31.11 percentage points. For Logistic Regression, accuracy improved from 62.22% at 5 minutes to 73.33% at 15 minutes. The estimated improvement was 11.11 percentage points with a 95% bootstrap confidence interval of -2.22 to 24.44 percentage points. Because these intervals include or touch 0, I cannot confidently conclude that the improvements are statistically significant yet. I plan to evaluate this further with a larger dataset.
-
-## Data Validation
-
-I created scripts to check the processed dataset against the original Riot timeline JSON files. The dataset currently has no missing values or duplicate match-minute observations. All 300 matches have observations at all 3 timestamps. The numerical feature audit and first event audit both reported 0 mismatches across 900 observations. The current snapshots are slightly after the requested minutes, with a maximum difference of 420 milliseconds. I am treating these as approximate 5, 10, and 15 minute snapshots. The event audits also found that First Blood was recorded by 5 minutes in every sampled match and First Dragon by 15 minutes in every sampled match. I plan to inspect these unusually consistent patterns more closely before drawing conclusions from them.
-
-## Current Limitations and Next Steps
-
-The current results are preliminary because the validation set contains only 45 matches. Matches may also share players, which means the observations may not be completely independent.
-
-My next steps are to:<br>
-Check the earliest objective event timestamps and investigate unusual event distributions.<br>
-Expand the dataset while keeping the final test set fixed.<br>
-Add more exploratory visualizations.<br>
-Test additional models such as Random Forest.<br>
-Investigate which early game features are most useful for predicting the winner.<br>
-Perform final evaluation on the untouched test set after model selection is complete.<br>
-
-## Progress Update - November 2026
-
-## Exploratory Data Analysis
-
-Since the October check-in, I created additional visualizations to explore the relationship between early-game statistics and match outcomes. I first compared gold differences between matches won by Blue and Red teams at 5, 10, and 15 minutes. The median gold difference for matches won by Blue increased from +264 at 5 minutes to +1734.5 at 15 minutes. For matches won by Red, the median changed from -293 to -1815. These results suggest that teams that eventually win generally have larger gold advantages as the game progresses.
-
-## Random Forest Model
-
-I also implemented a Random Forest model using the same 11 features as Logistic Regression. I trained separate models at 5, 10, and 15 minutes using the same training and validation matches from October.
-
-Majority Baseline - 40.00% (5 minutes) | 40.00% (10 minutes) | 40.00% (15 minutes)<br>
-Gold Baseline - 60.00% (5 minutes) | 66.67% (10 minutes) | 75.56% (15 minutes)<br>
-Logistic Regression - 62.22% (5 minutes) | 62.22% (10 minutes) | 73.33% (15 minutes)<br>
-Random Forest - 57.78% (5 minutes) | 66.67% (10 minutes) | 73.33% (15 minutes)
-
-Random Forest performed similarly to Logistic Regression in terms of accuracy. However, Random Forest achieved higher ROC-AUC socres at 10 and 15 minutes, respectively. 
-
-## Feature Importance
-
-I used permutation importance to investigate which features contributed the most to Random Forest predictions. The results shows that gold difference ranked highest at all three timestamps. At 5 minutes, CS difference and kill difference were the next most useful features. At 10 minutes, kill difference and XP difference ranked second and third. At 15 minutes, XP difference and CS difference ranked second and third. These results suggest that gold difference is an important predictor, although the importance estimates may be affected by correlated features and the small validation sample. 
-
-## Additional Data Validation
-
-I also checked the timestamps of First Blood and First Dragon events in the original Riot timeline files. The reported events were consistent with the earlier first_event audit results. However, there are still some timestamp-handling details I want to verify before finalizing the dataset.
-
-I also checked whether any events occurred between the exact 5, 10, and 15 minute timestamps and the selected Riot timeline snapshots. Out of 900 observations, 12 included events that happened slightly after the exact minute. The largest timestamp difference was 420 milliseconds. Because the game statistics come from Riot's recorded frames, I am treating these as approximate 5, 10, and 15 minute predictions rather than exact-minute predictions. All included events occurred by the actual snapshot time. 
-
-## Next Steps
-
-My next steps are to imporve the reliability of my results, finish checking the timestamps, and compare additional models such as XGBoost. I also want to investigate how well models generalize to matches from newer patches. After choosing my final modleing approach, I plan to evaluate it using the untouched test set and finish the reproducibility instructions for the project.
-
-## Final Project Results
+For the original experiment, I collected 312 matches and used the 300 matches from game version 16.20. After the November check-in, I collected 1,000 additional matches from game version 16.23. I used `check_current_patch.py` to check which game versions were available before selecting the newer patch. The expanded collection targeted 250 matches from seeds in each of the 4 ranks, requested recent matches, and excluded match IDs from the original dataset. It also saved collection information so that the program could be restarted without having to collect all of the matches again.
 
 ### Final Dataset
 
-The final dataset consists of 300 Ranked Solo/Duo matches from the North America region with game version 16.20. For each match, I extracted statistics at approximately 5, 10, and 15 minutes, giving a total of 900 observations.
+| Dataset | Game Version | Unique Matches | Observations | Blue Wins | Red Wins |
+|---|---|---:|---:|---:|---:|
+| Original | 16.20 | 300 | 900 | 148 | 152 |
+| Expanded | 16.23 | 1,000 | 3,000 | 455 | 545 |
+| Total | Both | 1,300 | 3,900 | 603 | 697 |
 
-The dataset contains 148 matches won by Blue and 152 matches won by Red. There are no missing values, duplicate observations, or matches with missing snapshots.
+Both datasets contain North American Ranked Solo/Duo matches (queue ID 420). The ranks refer to the seed players used for collection and do not necessarily represent the rank of every player in a match.
 
-The final dataset is smaller than originally planned. I decided to focus on validating the existing data and completing the model comparisons rather than expanding the dataset.
+Although I collected more matches than I had at the November check-in, the final collection is still smaller than the 5,000 to 10,000 matches originally proposed. I focused on completing the expanded experiments and validating both datasets instead of collecting more data without enough time to analyze it.
 
-### Data Processing and Validation
+## Data Cleaning and Validation
 
-The 11 features used in the full models are:
+Before extracting features, I restricted the data to Ranked Solo/Duo matches from the selected game version. I also removed duplicate matches, excluded matches shorter than 20 minutes, and skipped matches that did not have usable timeline data or frames within 30 seconds of all 3 requested timestamps. Removing short matches helped exclude remakes and other matches that would not provide usable 15 minute game states.
 
-- `gold_diff` - Gold difference
-- `xp_diff` - XP difference
-- `cs_diff` - Lane CS difference
-- `jungle_cs_diff` - Jungle CS difference
-- `kill_diff` - Kill difference
-- `tower_diff` - Tower difference
-- `dragon_diff` - Dragon difference
-- `grub_diff` - Void Grub difference
+For each match, I selected the Riot timeline frame closest to each requested minute. I used the participant statistics from the selected frame and only counted events with timestamps at or before that frame. I then saved one row for each of the 3 snapshots in a CSV file.
+
+I created validation and audit scripts to check the processed datasets against the original Riot timeline files. The results were:
+
+| Validation Check | Original | Expanded |
+|---|---:|---:|
+| Missing values in processed data | 0 | 0 |
+| Duplicate match-minute observations | 0 | 0 |
+| Matches missing required snapshots | 0 | 0 |
+| Numerical feature mismatches | 0 | 0 |
+| First event feature mismatches | 0 | 0 |
+| Events with timestamp 0 | 1,029 | 3,437 |
+| Important gameplay events with timestamp 0 | 0 | 0 |
+| Rows containing events after the exact requested minute | 12 | 18 |
+| Maximum difference from requested minute | 420 ms | 376 ms |
+
+There was no overlap between the original and expanded datasets. The expanded dataset also had no inconsistent winners across snapshots or missing event timestamps.
+
+The events with a timestamp of 0 were item purchases, pause end events, skill level ups, and ward placements. None were champion kills, special champion kills, monster kills, or building kills used to calculate the event features.
+
+Although the extraction code allows a maximum difference of 30 seconds, the actual selected frames were all within less than half a second of the requested minute. Some events occurred between the exact requested minute and the selected frame. Because of this, I describe the predictions as approximate 5, 10, and 15 minute predictions rather than exact minute predictions. All of the included events were recorded by the selected snapshot time.
+
+The first event audits also showed that first blood was recorded by 5 minutes in all 300 original matches and 988 out of 1,000 expanded matches. First dragon was recorded by 15 minutes in all 300 original matches and 996 out of 1,000 expanded matches. These unusually consistent patterns agree with the raw timeline data, but they may reflect the sampled matches or the way the source data was recorded. The audits verify agreement with the API data, not the accuracy of the API itself.
+
+## Feature Extraction
+
+I extracted 11 features from each match snapshot. Most of the features are represented as the difference between the two teams so that the model can determine which team has an advantage and how large the advantage is.
+
+For example:
+
+```python
+gold_diff = blue_gold - red_gold
+```
+
+- `gold_diff` - Difference in total team gold
+- `xp_diff` - Difference in total team experience
+- `cs_diff` - Difference in lane minions killed
+- `jungle_cs_diff` - Difference in jungle minions killed
+- `kill_diff` - Difference in credited champion kills
+- `tower_diff` - Difference in towers destroyed
+- `dragon_diff` - Difference in dragons taken
+- `grub_diff` - Difference in Void Grubs taken
 - `first_blood` - Team that earned first blood
 - `first_tower` - Team that destroyed the first tower
 - `first_dragon` - Team that killed the first dragon
 
-The differences are calculated as Blue team values minus Red team values. The prediction target is `blue_win`, where 1 represents a Blue team win and 0 represents a Red team win.
+All differences are calculated as Blue team values minus Red team values. The first event features use 1 if Blue earned the event, -1 if Red earned it, and 0 if the event had not occurred by the selected snapshot.
 
-I checked the processed features against the original timeline files and found no mismatches in the numerical feature and first event audits. I also checked the event timestamps. There were 1029 events with a timestamp of 0, but none were champion kills, special champion kills, monster kills, or building kills.
+I chose these features because they represent different types of early game advantages. Gold and XP represent resources and progression, CS represents farming, and kills and objectives represent advantages gained through in game events.
 
-The maximum difference between the requested minute and the selected snapshot was 420 milliseconds. There were 12 observations with events between the exact minute and the selected snapshot. Because of this, the project uses approximate 5, 10, and 15 minute predictions based on the actual timeline frames.
+The prediction target is `blue_win`, where 1 represents a Blue team win and 0 represents a Red team win. The match ID, minute, and timestamp are used to organize the data but are not used as model features. The final winner is used as the prediction target, not as an input feature.
 
-### Exploratory Data Analysis
+## Model Evaluation
 
-I compared the gold differences of matches won by Blue and Red at each of the 3 timestamps.
+I divided the original and expanded datasets separately into training, validation, and testing groups. I sorted the matches by their start times and used a chronological 70/15/15 split so that the models would be evaluated on matches that occurred later than their development matches.
 
-| Winning Team | 5 Minutes | 10 Minutes | 15 Minutes |
+| Dataset | Training (70%) | Validation (15%) | Test (15%) |
 |---|---:|---:|---:|
-| Blue (median gold difference) | 264 | 718 | 1734.5 |
-| Red (median gold difference) | -293 | -1073.5 | -1815 |
+| Original | 210 | 45 | 45 |
+| Expanded | 700 | 150 | 150 |
 
-The results suggest that teams that eventually win generally have larger gold advantages as the game progresses.
+All 3 observations from the same match were kept in the same group. I saved the match IDs in `splits/match_split.json` and `splits/expanded_split.json` so that all models use the same groups each time the project is run.
 
-![Gold Distribution](figures/gold_distribution.png)
+During the original model development, I trained the models on 210 matches and compared them using 45 validation matches. After completing the model comparisons, I combined the training and validation sets to train the final models using 255 matches and evaluated them on the original 45 test matches.
 
-### Final Modeling Methods
+For the expanded analysis, I kept the original experiment separate and performed 3 additional experiments:
+
+| Experiment | Training Version | Training Matches | Test Version | Test Matches |
+|---|---|---:|---|---:|
+| A - Original | 16.20 | 255 | 16.20 | 45 |
+| B - Cross-patch | 16.20 | 255 | 16.23 | 150 |
+| C - Small newer-patch | 16.23 | 255 | 16.23 | 150 |
+| D - Large newer-patch | 16.23 | 850 | 16.23 | 150 |
+
+For Experiment C, I randomly selected 255 matches from the 850 newer-patch development matches using a random seed of 42. For Experiment D, I used all 850 training and validation matches. I did not use the expanded validation group for additional hyperparameter tuning because I wanted to keep the original model settings consistent.
+
+Experiments B, C, and D all use the same 150 test matches. I compared Experiments B and C to see how well the models performed across patches using the same number of training matches. I compared Experiments C and D to see if using more training data improved the models. Both used the same patch, test matches, and model settings.
+
+I trained separate models at 5, 10, and 15 minutes. Test matches were excluded from model fitting and the model settings were not changed based on final test performance. Some of my exploratory analysis and data checks used the full datasets, including test matches. I did not use these matches to train the models.
+
+## Modeling Methods
 
 I implemented 6 prediction methods:
 
-- Majority Baseline - Predicts the team side that won more frequently in the training set.
+- Majority Baseline - Predicts the team side that won more frequently in the training set. A tie defaults to Blue.
 - Gold Baseline - Predicts the team with more gold at the selected minute. Ties use the majority baseline.
 - Gold-only Logistic Regression - Uses only gold difference to predict the winning team.
-- Full Logistic Regression - Uses all 11 extracted features.
+- Full Logistic Regression - Uses all 11 extracted features to predict the winning team.
 - Random Forest - Uses 100 decision trees with a maximum depth of 5 and a minimum of 3 samples per leaf.
 - XGBoost - Uses 100 boosted trees with a maximum depth of 3, a learning rate of 0.05, and row and feature sampling rates of 0.8.
 
-For both Logistic Regression models, I standardized the features using the training data. The same scaling was then applied to the evaluation data.
+For both Logistic Regression models, I standardized the features using the training data and applied the same scaling to the evaluation data. Logistic Regression used a maximum of 1,000 iterations. Random Forest and XGBoost both used a random seed of 42. XGBoost used a binary logistic objective and log loss as its evaluation metric.
+
+I started with the 2 baselines so that I could determine whether the more complicated models actually provided any additional information. I included gold-only Logistic Regression to separate the effect of using a machine learning model from the effect of adding more features. Random Forest and XGBoost can also capture more complicated relationships between the features than Logistic Regression.
+
+### Evaluation Metrics
+
+I evaluated the models using the following metrics:
+
+- Accuracy: The percentage of matches where the model correctly predicted the winning team.
+- ROC-AUC: Measures how well the model can distinguish between matches won by Blue and matches won by Red. A higher value is better.
+- Log Loss: Measures the quality of predicted probabilities and penalizes incorrect predictions that are made with high confidence. A lower value is better.
+- Brier Score: The average squared difference between the predicted probability and the actual outcome. A lower value is better.
+
+Accuracy was used for all 6 prediction methods. ROC-AUC, log loss, and Brier score were used for the 4 machine learning models that produced probabilities.
+
+I also calculated 95% Wilson confidence intervals for test accuracy and used 5000 paired bootstrap samples to estimate confidence intervals for accuracy differences. For the paired comparisons, I resampled the same match IDs for both models so that the comparison would not be affected by using different test matches. The differences are reported in percentage points.
+
+## Exploratory Data Analysis
+
+I first compared the gold differences of matches won by Blue and Red at each of the 3 timestamps.
+
+| Winning Team | 5 Minutes | 10 Minutes | 15 Minutes |
+|---|---:|---:|---:|
+| Blue (median gold difference) | 264 | 718 | 1,734.5 |
+| Red (median gold difference) | -293 | -1,073.5 | -1,815 |
+
+![Gold Distribution](figures/gold_distribution.png)
+
+The results suggest that teams that eventually win generally have larger gold advantages as the game progresses. There is still overlap between the distributions, which shows that having more gold does not guarantee a win.
+
+## Original Experiment Results (Patch 16.20)
 
 ### Validation Results
 
-During model development, I divided the matches chronologically into 3 groups:
-
-- Training: 210 matches (70%)
-- Validation: 45 matches (15%)
-- Testing: 45 matches (15%)
-
-All 3 observations from the same match were kept in the same group. The match IDs for each group were saved so that all models used the same split.
+The following results were obtained using the original 210 training matches and 45 validation matches.
 
 | Model | 5 Minutes | 10 Minutes | 15 Minutes |
 |---|---:|---:|---:|
@@ -317,15 +268,13 @@ All 3 observations from the same match were kept in the same group. The match ID
 
 ![Validation Accuracy Comparison](figures/accuracy_comparison.png)
 
-I used 5000 paired bootstrap samples to compare the validation accuracy of the gold baseline, full Logistic Regression, and Random Forest. All of the 95% confidence intervals for their accuracy differences included or touched 0. I could not confidently conclude that one method performed better than the others.
+The original validation graph shows 5 of the prediction methods. The table also includes the gold-only Logistic Regression results.
 
-### Final Test Evaluation
+I used 5000 paired bootstrap samples to compare the validation accuracy of the gold baseline, full Logistic Regression, and Random Forest. All of the 95% confidence intervals for their accuracy differences included or touched 0. Because of this, I could not confidently conclude that one method performed better than the others on the validation set.
 
-After completing the model comparisons, I combined the training and validation sets to train the final models using 255 matches. I then evaluated them using the original 45 test matches.
+### Original Final Test Results (Experiment A)
 
-Separate models were trained at approximately 5, 10, and 15 minutes. The model settings were not changed after observing the final test results.
-
-### Final Test Accuracy
+After combining the training and validation groups, I evaluated the final models on 45 test matches.
 
 | Model | 5 Minutes | 10 Minutes | 15 Minutes |
 |---|---:|---:|---:|
@@ -336,63 +285,24 @@ Separate models were trained at approximately 5, 10, and 15 minutes. The model s
 | Random Forest | 66.67% | 60.00% | 73.33% |
 | XGBoost | 73.33% | 60.00% | 73.33% |
 
-![Final Test Accuracy](figures/final_test_accuracy.png)
+![Original Final Test Accuracy](figures/final_test_accuracy.png)
 
-At 5 minutes, XGBoost achieved the highest accuracy of 73.33%. At 10 minutes, the gold baseline and gold-only Logistic Regression both achieved an accuracy of 66.67%. At 15 minutes, gold-only Logistic Regression achieved the highest accuracy of 80.00%.
+At 5 minutes, XGBoost achieved the highest accuracy of 73.33%. However, its log loss and Brier score were worse than those of the other machine learning models. At 15 minutes, gold-only Logistic Regression achieved the highest observed accuracy of 80.00% by correctly predicting 36 out of 45 matches.
 
-Most prediction methods performed better at 15 minutes than at 5 minutes.
+The following table shows the additional evaluation metrics at 15 minutes.
 
-### Additional Evaluation Metrics
-
-I also used ROC-AUC, log loss, and Brier score to evaluate the machine learning models. A higher ROC-AUC and lower log loss and Brier score are generally better.
-
-#### ROC-AUC
-
-| Model | 5 Minutes | 10 Minutes | 15 Minutes |
+| Model | ROC-AUC | Log Loss | Brier Score |
 |---|---:|---:|---:|
-| Gold-only Logistic Regression | 0.6640 | 0.7470 | 0.8538 |
-| Full Logistic Regression | 0.6344 | 0.7095 | 0.7905 |
-| Random Forest | 0.6621 | 0.6462 | 0.8063 |
-| XGBoost | 0.6640 | 0.6542 | 0.7727 |
+| Gold-only Logistic Regression | 0.8538 | 0.4992 | 0.1636 |
+| Full Logistic Regression | 0.7905 | 0.5558 | 0.1868 |
+| Random Forest | 0.8063 | 0.5438 | 0.1822 |
+| XGBoost | 0.7727 | 0.5648 | 0.1917 |
 
-#### Log Loss
+Gold-only Logistic Regression also achieved the highest ROC-AUC and lowest log loss and Brier score at 15 minutes. However, the original test set only contained 45 matches. The 95% Wilson confidence interval for its 80.00% accuracy was 66.18% to 89.10%, which is relatively wide. This was another reason why I wanted to evaluate more matches.
 
-| Model | 5 Minutes | 10 Minutes | 15 Minutes |
-|---|---:|---:|---:|
-| Gold-only Logistic Regression | 0.6405 | 0.5967 | 0.4992 |
-| Full Logistic Regression | 0.6626 | 0.6356 | 0.5558 |
-| Random Forest | 0.6758 | 0.6685 | 0.5438 |
-| XGBoost | 0.6905 | 0.6789 | 0.5648 |
+## Feature Importance
 
-#### Brier Score
-
-| Model | 5 Minutes | 10 Minutes | 15 Minutes |
-|---|---:|---:|---:|
-| Gold-only Logistic Regression | 0.2255 | 0.2051 | 0.1636 |
-| Full Logistic Regression | 0.2363 | 0.2195 | 0.1868 |
-| Random Forest | 0.2378 | 0.2370 | 0.1822 |
-| XGBoost | 0.2384 | 0.2391 | 0.1917 |
-
-Gold-only Logistic Regression achieved the highest ROC-AUC and the lowest log loss and Brier score at 15 minutes. Although XGBoost achieved the highest accuracy at 5 minutes, its other evaluation metrics were not as strong.
-
-### Final Confidence Intervals
-
-I calculated 95% Wilson confidence intervals for the test accuracy of each prediction method. The results at 15 minutes were:
-
-| Model | Correct Predictions | Accuracy | 95% Confidence Interval |
-|---|---:|---:|---|
-| Majority Baseline | 23/45 | 51.11% | 37.00% to 65.04% |
-| Gold Baseline | 35/45 | 77.78% | 63.73% to 87.46% |
-| Gold-only Logistic Regression | 36/45 | 80.00% | 66.18% to 89.10% |
-| Full Logistic Regression | 34/45 | 75.56% | 61.33% to 85.76% |
-| Random Forest | 33/45 | 73.33% | 58.96% to 84.04% |
-| XGBoost | 33/45 | 73.33% | 58.96% to 84.04% |
-
-Because the test set only contains 45 matches, the confidence intervals are relatively wide. Gold-only Logistic Regression achieved the highest observed accuracy, but these individual intervals do not establish whether it is better than the other models.
-
-### Feature Importance
-
-I used permutation importance on the validation set to investigate which features were most useful for Random Forest predictions. I shuffled each feature 20 times and measured the average decrease in ROC-AUC.
+I used permutation importance on the original 45 validation matches to investigate which features were most useful for Random Forest predictions. I shuffled each feature 20 times and measured the average decrease in ROC-AUC. If shuffling a feature caused a large decrease in performance, that feature was considered more important to the model's predictions.
 
 | Timestamp | Most Important | Second | Third |
 |---|---|---|---|
@@ -406,70 +316,198 @@ I used permutation importance on the validation set to investigate which feature
 
 ![15 Minute Feature Importance](figures/feature_importance_15.png)
 
-Gold difference had the highest importance score at all 3 timestamps. Other features such as XP difference, kill difference, and CS difference also contributed to predictions. These results describe the trained model and may be affected by correlated features and the small validation set.
+Gold difference had the highest importance score at all 3 timestamps. Other features such as XP difference, kill difference, and CS difference also contributed to predictions. However, some of these features may contain similar information to gold difference. The results describe the trained Random Forest models on the original validation set and do not prove that gold is the cause of winning. I did not repeat permutation importance on the expanded dataset.
 
-### Conclusion
+## Expanded Experiment Results (Patch 16.23)
 
-The primary goal of this project was to determine how early the winner of a League of Legends match can be predicted.
+### Cross-patch Results (Experiment B)
 
-The results generally showed that match outcomes became easier to predict as the game progressed. For example, gold-only Logistic Regression improved from 60.00% accuracy at 5 minutes to 66.67% at 10 minutes and 80.00% at 15 minutes.
+I first evaluated the models trained on the original 255 development matches using the 150 test matches from the newer patch. This allowed me to check whether the relationships learned from the original patch could still be used to predict newer matches.
 
-One of the most interesting findings was that more complicated models did not consistently perform better than simpler models. The gold baseline and gold-only Logistic Regression performed competitively with Random Forest and XGBoost despite only using gold difference.
+| Model | 5 Minutes | 10 Minutes | 15 Minutes |
+|---|---:|---:|---:|
+| Majority Baseline | 61.33% | 61.33% | 61.33% |
+| Gold Baseline | 56.67% | 67.33% | 75.33% |
+| Gold-only Logistic Regression | 56.67% | 66.67% | 75.33% |
+| Full Logistic Regression | 61.33% | 66.67% | 76.67% |
+| Random Forest | 64.67% | 63.33% | 71.33% |
+| XGBoost | 60.67% | 64.00% | 68.00% |
 
-The feature importance results also showed that gold difference was the most useful feature for Random Forest predictions at all 3 timestamps. This does not necessarily mean that other features are not important because some of these features may contain similar information to gold difference.
+At 15 minutes, full Logistic Regression correctly predicted 115 out of 150 newer-patch matches even though it was trained using the older patch. All 4 machine learning models performed better than the majority baseline at 15 minutes. This suggests that the original models were still able to learn useful relationships that transferred to the newer patch.
 
-Overall, the results suggest that gold difference is an important predictor of winning and that the final outcome generally becomes more predictable as the match progresses. However, this does not mean that the outcome of a match is already decided at 15 minutes.
+### Small Newer-patch Results (Experiment C)
 
-### Limitations and Future Work
+I then trained the same models using a random subset of 255 matches from the newer-patch development set.
 
-The biggest limitation of this project is the size of the dataset. Although I used 900 observations, these observations only came from 300 unique matches. The final test set only contained 45 matches.
+| Model | 5 Minutes | 10 Minutes | 15 Minutes |
+|---|---:|---:|---:|
+| Majority Baseline | 61.33% | 61.33% | 61.33% |
+| Gold Baseline | 56.67% | 67.33% | 75.33% |
+| Gold-only Logistic Regression | 62.00% | 68.67% | 75.33% |
+| Full Logistic Regression | 64.00% | 67.33% | 71.33% |
+| Random Forest | 62.67% | 62.67% | 72.67% |
+| XGBoost | 62.67% | 60.00% | 70.00% |
 
-Another limitation is that all matches came from the same patch. The results may be different for other patches or different groups of players. Some matches may also share players, meaning that the matches may not be completely independent. The confidence intervals do not account for this possible dependence.
+### Large Newer-patch Results (Experiment D)
 
-The timeline snapshots are also slightly after the exact 5, 10, and 15 minute timestamps, with a maximum difference of 420 milliseconds.
+Finally, I trained the same models using all 850 newer-patch development matches and evaluated them on the same 150 test matches.
 
-If I were to continue this project, I would collect more matches, evaluate the models on different patches and ranks, and investigate whether role specific gold differences provide additional information. I would also investigate how predicted win probabilities change throughout individual matches.
+| Model | 5 Minutes | 10 Minutes | 15 Minutes |
+|---|---:|---:|---:|
+| Majority Baseline | 61.33% | 61.33% | 61.33% |
+| Gold Baseline | 56.67% | 67.33% | 75.33% |
+| Gold-only Logistic Regression | 62.67% | 68.00% | 75.33% |
+| Full Logistic Regression | 60.67% | 68.00% | 70.00% |
+| Random Forest | 62.67% | 68.00% | 74.00% |
+| XGBoost | 60.67% | 67.33% | 73.33% |
 
-### Reproducing the Project
+![Expanded Final Test Accuracy](figures/expanded_test_accuracy.png)
 
-The processed dataset and saved match splits are included in the repository. This allows the modeling experiments to be reproduced without collecting new matches from the Riot Games API.
+At 5 minutes, none of the models performed much better than the majority baseline. Gold-only Logistic Regression and Random Forest only predicted 2 more matches correctly than the majority baseline. At 10 minutes, gold-only Logistic Regression, full Logistic Regression, and Random Forest all achieved an accuracy of 68.00%.
 
-The project was developed using Python 3.14 on an Apple Silicon Mac.
+At 15 minutes, the gold baseline and gold-only Logistic Regression both achieved an accuracy of 75.33% (113 out of 150 matches). Even after increasing the amount of training data, the more complicated models did not consistently perform better than the models using only gold difference.
 
-Clone the repository:
+The following table shows the additional evaluation metrics for Experiment D at 15 minutes.
 
-```bash
-git clone https://github.com/matthewrhee02/league-win-predictor.git
-cd league-win-predictor
-```
+| Model | ROC-AUC | Log Loss | Brier Score |
+|---|---:|---:|---:|
+| Gold-only Logistic Regression | 0.8293 | 0.5381 | 0.1760 |
+| Full Logistic Regression | 0.8113 | 0.5521 | 0.1820 |
+| Random Forest | 0.8135 | 0.5628 | 0.1857 |
+| XGBoost | 0.8156 | 0.5483 | 0.1813 |
 
-Create and activate a virtual environment:
+Just like the original experiment, gold-only Logistic Regression achieved the highest ROC-AUC and lowest log loss and Brier score at 15 minutes among the models in this experiment.
 
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-```
+### Test Accuracy Confidence Intervals
 
-On macOS, XGBoost may require OpenMP. If Homebrew is installed, run:
+| Model (15 Minutes) | Correct Predictions | Accuracy | 95% Wilson CI |
+|---|---:|---:|---:|
+| Majority Baseline | 92/150 | 61.33% | 53.35% to 68.75% |
+| Gold Baseline | 113/150 | 75.33% | 67.86% to 81.54% |
+| Gold-only Logistic Regression | 113/150 | 75.33% | 67.86% to 81.54% |
+| Full Logistic Regression | 105/150 | 70.00% | 62.24% to 76.76% |
+| Random Forest | 111/150 | 74.00% | 66.44% to 80.36% |
+| XGBoost | 110/150 | 73.33% | 65.74% to 79.76% |
 
-```bash
-brew install libomp
-```
+Although the observed accuracy of gold-only Logistic Regression decreased from 80.00% in the original experiment to 75.33% in the expanded experiment, the confidence interval became narrower. This is because the expanded test set contains 150 matches instead of 45. The difference in accuracy cannot be attributed to dataset size alone because the patch and test matches also changed.
 
-Install the required packages:
+The full results for all 3 expanded experiments, including all evaluation metrics and individual accuracy confidence intervals, are available in [expanded_results.csv](results/expanded_results.csv).
 
-```bash
-python -m pip install -r requirements.txt
-```
+## Training Dataset Size Comparison
 
-The following Makefile commands can be used:
+I compared the results from Experiments C and D to determine whether increasing the training dataset from 255 to 850 matches improved performance. Both experiments use the same patch and test matches, so I can compare the models without also changing the patch or test set.
 
-| Command | Description |
-|---|---|
-| `make validate` | Validates the processed dataset |
-| `make models` | Reproduces the validation model results |
-| `make plots` | Generates the project visualizations |
-| `make final` | Reproduces the final test results and confidence intervals |
-| `make all` | Runs validation, models, and visualizations |
+![Training Size Comparison](figures/training_size_comparison.png)
 
-The original raw match and timeline files are not included in the repository. The data collection and feature extraction scripts are included, but reproducing the original data collection and raw data audits requires additional data and access to the Riot Games API where applicable. Riot API credentials are not included in the repository.
+The following table shows the changes in accuracy when increasing the training dataset size. All differences are in percentage points.
+
+| Model | 5 Minutes | 10 Minutes | 15 Minutes |
+|---|---:|---:|---:|
+| Gold-only Logistic Regression | +0.67 | -0.67 | 0.00 |
+| Full Logistic Regression | -3.33 | +0.67 | -1.33 |
+| Random Forest | 0.00 | +5.33 | +1.33 |
+| XGBoost | -2.00 | +7.33 | +3.33 |
+
+Random Forest and XGBoost showed improvements at 10 and 15 minutes. The largest improvement was XGBoost at 10 minutes, which increased from 60.00% to 67.33%. Its paired 95% bootstrap confidence interval for the difference was 1.33 to 14.00 percentage points. This was the only one of the 12 training size accuracy comparisons with an interval that excluded 0. Random Forest at 10 minutes had an interval that touched 0.
+
+Although classification accuracy did not consistently improve, all 4 machine learning models achieved lower log loss and Brier scores at all 3 timestamps when using the larger training dataset. For example, the 10 minute probability results were:
+
+| Model | Log Loss (255) | Log Loss (850) | Brier Score (255) | Brier Score (850) |
+|---|---:|---:|---:|---:|
+| Gold-only Logistic Regression | 0.6186 | 0.6146 | 0.2123 | 0.2113 |
+| Full Logistic Regression | 0.6520 | 0.6381 | 0.2244 | 0.2192 |
+| Random Forest | 0.6318 | 0.6220 | 0.2191 | 0.2140 |
+| XGBoost | 0.6553 | 0.6218 | 0.2286 | 0.2135 |
+
+The results suggest that using more training data helped improve the predicted probabilities, even when accuracy did not improve. I only used one random subset of 255 matches, so a different training sample could produce different results.
+
+## Cross-patch Comparison
+
+I compared Experiments B and C to see whether training on newer-patch data improved accuracy when the number of training matches was kept the same.
+
+![Cross-patch Comparison](figures/cross_patch_comparison.png)
+
+11 out of the 12 paired confidence intervals for the accuracy differences included 0. The exception was gold-only Logistic Regression at 5 minutes, which improved by 5.33 percentage points with a 95% confidence interval of 0.67 to 10.67.
+
+Overall, these results suggest that the original models were able to generalize to the newer patch in this sample. However, I cannot conclude that patch differences have no effect because the training samples and player populations may also be different.
+
+## Confidence Intervals
+
+### Accuracy Improvement from 5 to 15 Minutes
+
+I used paired bootstrap comparisons to determine whether prediction accuracy improved from 5 to 15 minutes in Experiment D.
+
+| Model | Accuracy Difference (Percentage Points) | 95% Bootstrap CI |
+|---|---:|---:|
+| Gold Baseline | +18.67 | 9.33 to 27.33 |
+| Gold-only Logistic Regression | +12.67 | 4.00 to 21.33 |
+| Full Logistic Regression | +9.33 | -0.67 to 19.33 |
+| Random Forest | +11.33 | 2.67 to 20.00 |
+| XGBoost | +12.67 | 3.33 to 22.00 |
+
+![Expanded Confidence Intervals](figures/expanded_confidence_intervals.png)
+
+4 out of the 5 comparisons had confidence intervals that excluded 0. This supports my original idea that the winner of a match becomes easier to predict as the game progresses. Full Logistic Regression also improved in observed accuracy, but its confidence interval included 0.
+
+### More Complicated Models vs. Gold-only Logistic Regression
+
+I also compared the 15 minute gold-only Logistic Regression model against the more complicated models in Experiment D.
+
+| Model Compared to Gold-only Logistic Regression | Accuracy Difference (Percentage Points) | 95% Bootstrap CI |
+|---|---:|---:|
+| Full Logistic Regression | -5.33 | -11.33 to 1.33 |
+| Random Forest | -1.33 | -6.67 to 4.00 |
+| XGBoost | -2.00 | -8.00 to 4.00 |
+
+Although gold-only Logistic Regression achieved higher observed accuracy than all 3 of these models, their paired confidence intervals all included 0. I cannot confidently conclude that gold-only Logistic Regression is better. However, the results show that a model using only gold difference can be competitive with models using all 11 features.
+
+The individual predictions and all 32 expanded paired comparisons are saved in [expanded_predictions.csv](results/expanded_predictions.csv) and [expanded_comparisons.csv](results/expanded_comparisons.csv). These comparisons are exploratory. The confidence intervals are not adjusted for multiple comparisons and may be affected by matches sharing players.
+
+## Interactive Visualization
+
+I created an [interactive gold difference and win probability graph](figures/interactive_gold.html) using Plotly. The graph uses the 3 gold-only Logistic Regression models trained on the original 255 development matches.
+
+The graph shows the predicted probability that Blue wins at different gold differences at 5, 10, and 15 minutes. Each line covers the range of gold differences observed in its training data. The user can hover over each line to see the predicted probability, zoom into a specific part of the graph, or select the legend to show and hide the different timestamps.
+
+One interesting observation is that the 5 minute curve is steeper than the later curves. This suggests that the same absolute gold advantage can have a different relationship with predicted win probability depending on how far the match has progressed. The observed range of gold differences is also wider at later timestamps. The probabilities are estimates from the trained models and are not guaranteed win rates.
+
+To view the interactive graph, open `figures/interactive_gold.html` in a web browser after cloning the repository. The graph can also be regenerated using `make plots`.
+
+## Limitations and Future Work
+
+Although I expanded the dataset, there are still some limitations to the project. The 3,900 observations only come from 1,300 unique matches. The original test set contains 45 matches and the expanded test set contains 150 matches. Some matches may also share players, so they may not be completely independent. The confidence intervals do not account for this.
+
+I only collected North American Ranked Solo/Duo matches from 2 patches using seed players from 4 ranks. I also excluded matches shorter than 20 minutes. The results may be different for other patches, ranks, regions, or shorter matches.
+
+Some early events occurred unusually frequently in the sampled matches. Although the audits showed that the features match the raw timeline data, this does not necessarily mean the sample represents all ranked matches. The selected frames are also slightly after the exact 5, 10, and 15 minute timestamps.
+
+Some of my exploratory analysis included the test matches. I did not use these matches to fit the models, but if I were to repeat the project, I would keep them separate from exploratory analysis as well. I also only used 1 random subset of 255 newer-patch matches. The bootstrap confidence intervals were not adjusted for multiple comparisons.
+
+At 5 minutes, the models trained on 850 matches performed close to or below the majority baseline. Even at 15 minutes, gold-only Logistic Regression incorrectly predicted 37 out of 150 matches. The models only use team level statistics and do not include champion compositions, player skill, individual role advantages, or events that occur later in the game. Some features may also contain similar information. Because of this, it is difficult to determine how important each feature is individually.
+
+If I were to continue this project, I would collect matches from more patches, ranks, and regions. I would also repeat the training size comparison using different random subsets and investigate whether role specific gold differences and champion compositions improve predictions. Another extension would be to visualize how predicted win probability changes throughout an individual match. I did not implement these extensions in the final project.
+
+## Conclusion
+
+The primary goal of this project was to determine how early the winner of a League of Legends match can be predicted. The results generally showed that match outcomes became easier to predict as the game progressed. In the largest experiment, gold-only Logistic Regression improved from 62.67% accuracy at 5 minutes to 68.00% at 10 minutes and 75.33% at 15 minutes. The paired confidence interval for the improvement from 5 to 15 minutes was 4.00 to 21.33 percentage points.
+
+One of the most interesting findings was that more complicated models did not consistently perform better than simpler models. Gold difference had the highest permutation importance for the original Random Forest models at all 3 timestamps. The gold baseline and gold-only Logistic Regression also performed competitively with the models using all 11 features.
+
+After expanding the dataset, I found that models trained on the original patch could still predict newer-patch matches. Increasing the amount of training data also improved the probability estimates of the machine learning models, although it did not consistently improve their accuracy.
+
+Overall, the results suggest that gold difference is an important predictor of winning and that the final outcome generally becomes more predictable as the match progresses. However, this does not mean that a game is already decided at 15 minutes. Even a model with 75.33% accuracy still incorrectly predicted almost 1 out of every 4 test matches at that timestamp.
+
+## Repository
+
+The main files and folders in the repository are:
+
+- `src/` - Data collection, feature extraction, validation, modeling, evaluation, and visualization scripts.
+- `data/processed/` - Processed CSV files for both datasets.
+- `splits/` - Saved training, validation, and testing match IDs.
+- `results/` - Expanded model results, predictions, and bootstrap comparisons.
+- `figures/` - 10 static graphs and 1 interactive graph.
+- `tests/` - Automated tests for both datasets.
+- `.github/workflows/tests.yml` - GitHub Actions workflow that builds the project and runs the tests.
+- `Makefile` and `requirements.txt` - Commands and dependencies needed to reproduce the project.
+
+The raw match and timeline files and Riot API credentials are not included in the repository.
