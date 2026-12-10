@@ -8,3 +8,4 @@ venv/
 data/raw/
 data/processed/*
 !data/processed/match_features.csv
+!data/processed/expanded_features.csv
