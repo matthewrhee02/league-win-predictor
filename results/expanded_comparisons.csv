@@ -1,0 +1,33 @@
+comparison,difference,ci_lower,ci_upper
+Gold-only Logistic Regression at 5 minutes,0.6666666666666714,-2.000000000000007,3.333333333333343
+Full Logistic Regression at 5 minutes,-3.3333333333333286,-9.333333333333321,2.0
+Random Forest at 5 minutes,0.0,-5.999999999999993,6.0
+XGBoost at 5 minutes,-2.0,-9.333333333333321,5.333333333333336
+Gold-only Logistic Regression at 10 minutes,-0.6666666666666714,-3.3333333333333286,1.3333333333333428
+Full Logistic Regression at 10 minutes,0.6666666666666714,-2.6666666666666714,4.0
+Random Forest at 10 minutes,5.333333333333329,0.0,10.666666666666664
+XGBoost at 10 minutes,7.333333333333329,1.3333333333333286,13.999999999999993
+Gold-only Logistic Regression at 15 minutes,0.0,0.0,0.0
+Full Logistic Regression at 15 minutes,-1.3333333333333428,-5.333333333333343,2.6666666666666714
+Random Forest at 15 minutes,1.3333333333333286,-2.6666666666666714,5.333333333333329
+XGBoost at 15 minutes,3.3333333333333286,-2.6666666666666714,9.333333333333329
+Newer vs cross-patch: Gold-only Logistic Regression at 5 minutes,5.333333333333336,0.6666666666666572,10.666666666666657
+Newer vs cross-patch: Full Logistic Regression at 5 minutes,2.6666666666666714,-2.0,7.333333333333329
+Newer vs cross-patch: Random Forest at 5 minutes,-1.9999999999999858,-9.999999999999993,5.333333333333336
+Newer vs cross-patch: XGBoost at 5 minutes,2.0,-7.999999999999993,11.333333333333336
+Newer vs cross-patch: Gold-only Logistic Regression at 10 minutes,2.000000000000014,-2.0,6.0
+Newer vs cross-patch: Full Logistic Regression at 10 minutes,0.6666666666666714,-4.666666666666657,6.0
+Newer vs cross-patch: Random Forest at 10 minutes,-0.6666666666666572,-8.0,6.666666666666671
+Newer vs cross-patch: XGBoost at 10 minutes,-4.0,-12.666666666666679,4.666666666666664
+Newer vs cross-patch: Gold-only Logistic Regression at 15 minutes,0.0,-2.0,2.0
+Newer vs cross-patch: Full Logistic Regression at 15 minutes,-5.333333333333329,-11.999999999999986,1.3333333333333286
+Newer vs cross-patch: Random Forest at 15 minutes,1.3333333333333286,-4.0,6.666666666666657
+Newer vs cross-patch: XGBoost at 15 minutes,2.0,-5.333333333333329,9.333333333333329
+Gold-only Logistic Regression: 15 vs 5 minutes,12.666666666666657,4.0,21.333333333333336
+Full Logistic Regression: 15 vs 5 minutes,9.333333333333329,-0.6666666666666572,19.333333333333336
+Random Forest: 15 vs 5 minutes,11.333333333333329,2.6666666666666714,19.999999999999993
+XGBoost: 15 vs 5 minutes,12.666666666666657,3.333333333333343,22.0
+Gold Baseline: 15 vs 5 minutes,18.666666666666664,9.333333333333343,27.333333333333336
+Full Logistic Regression vs Gold-only at 15 minutes,-5.333333333333329,-11.333333333333343,1.3333333333333286
+Random Forest vs Gold-only at 15 minutes,-1.3333333333333286,-6.666666666666671,4.000000000000014
+XGBoost vs Gold-only at 15 minutes,-2.0,-7.999999999999986,3.9999999999999862
