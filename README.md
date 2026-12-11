@@ -7,7 +7,7 @@ Predicting Match Outcomes from Early Game Data
 **Author:** Matthew Rhee  
 **Course:** CS506 – Data Science
 
-**Presentation:** YouTube link will be added before submission
+**Presentation:** [YouTube Video](https://youtu.be/GQzIKaquV8A)
 
 ## Build and Run Instructions
 
